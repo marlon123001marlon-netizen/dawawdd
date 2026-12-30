@@ -19,20 +19,28 @@ jobs:
         with:
           gradle-version: '9.2.1'
 
-      - name: Projekt suchen und bauen
+      - name: ZIP entpacken und bauen
         run: |
-          suche() {
-            find . -name "$1" -not -path './.git/*' | awk -F/ '{print NF, $0}' | sort -n | head -n 1 | cut -d' ' -f2-
-          }
-          datei=$(suche 'settings.gradle*')
-          if [ -z "$datei" ]; then datei=$(suche 'build.gradle*'); fi
+          for zip in *.zip; do unzip -o -q "$zip" -d projekt; done
 
+          datei=$(find projekt -name 'settings.gradle*' | awk '{print length, $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
           if [ -z "$datei" ]; then
-            echo "Keine Gradle-Dateien im Repo gefunden. Diese Dateien sind da:"
-            find . -type f -not -path './.git/*'
+            datei=$(find projekt -name 'build.gradle*' | awk '{print length, $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
+          fi
+          if [ -z "$datei" ]; then
+            echo "Kein Gradle-Projekt in der ZIP. Inhalt:"
+            find projekt -type f
             exit 1
           fi
 
-          echo "Gefunden: $datei"
           cd "$(dirname "$datei")"
-          gradle build --stacktrace
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            bash ./gradlew build --stacktrace
+          else
+            gradle build --stacktrace
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fertige-jar
+          path: projekt/**/build/libs/*.jar
